@@ -26,7 +26,7 @@ var configuration = builder.Configuration;
 // EF Core
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
-    options.UseSqlServer(configuration.GetConnectionString("Default"));
+    options.UseSqlServer(configuration.GetConnectionString("TrialDbDContext"));
 });
 
 // Identity
