@@ -100,6 +100,7 @@ builder.Services.AddAuthentication(options =>
     options.ClientId = configuration["Authentication:Google:ClientId"] ?? string.Empty;
     options.ClientSecret = configuration["Authentication:Google:ClientSecret"] ?? string.Empty;
     options.SaveTokens = true;
+    options.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
 })
 .AddOpenIdConnect("AzureAD", options =>
 {
