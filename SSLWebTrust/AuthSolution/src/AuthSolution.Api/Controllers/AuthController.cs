@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AuthSolution.Application.Identity;
 using AuthSolution.Infrastructure.Data;
 using AuthSolution.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -52,6 +53,47 @@ public class AuthController : ControllerBase
         var passwordValid = await _userManager.CheckPasswordAsync(user, request.Password);
         if (!passwordValid) return Unauthorized();
         var tokens = await _tokenService.GenerateTokensAsync(user);
+        return Ok(new TokenResponse(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt, tokens.JwtId));
+    }
+
+    [HttpGet("external/{provider}")]
+    [AllowAnonymous]
+    public IActionResult ExternalLogin([FromRoute] string provider, [FromQuery] string? redirectUri = null)
+    {
+        var props = new AuthenticationProperties
+        {
+            RedirectUri = Url.ActionLink(nameof(ExternalCallback), values: new { redirectUri })
+        };
+        return Challenge(props, provider);
+    }
+
+    [HttpGet("external/callback")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ExternalCallback([FromQuery] string? redirectUri = null)
+    {
+        var result = await HttpContext.AuthenticateAsync();
+        var principal = result.Principal;
+        if (principal is null) return Unauthorized();
+
+        var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.FindFirstValue(JwtRegisteredClaimNames.Email);
+        if (string.IsNullOrWhiteSpace(email)) return BadRequest("Email not provided by provider");
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
+            var create = await _userManager.CreateAsync(user);
+            if (!create.Succeeded) return BadRequest(create.Errors);
+        }
+
+        var tokens = await _tokenService.GenerateTokensAsync(user);
+
+        if (!string.IsNullOrWhiteSpace(redirectUri))
+        {
+            var location = $"{redirectUri}#access_token={Uri.EscapeDataString(tokens.AccessToken)}&refresh_token={Uri.EscapeDataString(tokens.RefreshToken)}&expires_at={Uri.EscapeDataString(tokens.ExpiresAt.ToUnixTimeSeconds().ToString())}";
+            return Redirect(location);
+        }
+
         return Ok(new TokenResponse(tokens.AccessToken, tokens.RefreshToken, tokens.ExpiresAt, tokens.JwtId));
     }
 
