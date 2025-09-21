@@ -37,6 +37,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     options.SignIn.RequireConfirmedEmail = false;
 }).AddRoles<IdentityRole>()
   .AddEntityFrameworkStores<ApplicationDbContext>()
+  .AddSignInManager()
   .AddDefaultTokenProviders();
 
 // JWT Options
